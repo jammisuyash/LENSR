@@ -1,0 +1,1548 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="LENSR">
+<meta name="application-name" content="LENSR">
+<meta name="theme-color" content="#0a0806">
+<meta name="msapplication-TileColor" content="#050508">
+<meta name="msapplication-TileImage" content="icons/icon-144x144.png">
+<meta name="description" content="Smart camera rental platform with AI-powered recommendations. Find your perfect camera.">
+<meta name="keywords" content="camera rental, DSLR rent, mirrorless rental, India, Sony, Canon">
+<meta property="og:title" content="LENSR — Smart Camera Rentals">
+<meta property="og:description" content="AI-powered camera recommendations. Rent the perfect camera for your shoot.">
+<meta property="og:image" content="icons/icon-512x512.png">
+<meta property="og:type" content="website">
+
+<title>LENSR — Smart Camera Rentals</title>
+
+<!-- PWA Manifest -->
+<link rel="manifest" href="manifest.json">
+
+<!-- Apple Touch Icons -->
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="apple-touch-icon" sizes="152x152" href="icons/icon-152x152.png">
+<link rel="apple-touch-icon" sizes="192x192" href="icons/icon-192x192.png">
+
+<!-- Favicon -->
+<link rel="icon" type="image/png" sizes="32x32" href="icons/icon-96x96.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192x192.png">
+
+<!-- Splash Screens (iOS) -->
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+
+<!-- Fonts -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600;700&family=Outfit:wght@300;400;500;600&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+<style>
+  :root {
+    --bg: #080604;
+    --surface: #0f0c09;
+    --card: #141008;
+    --accent: #ff6b1a;
+    --accent2: #00c8ff;
+    --accent3: #ff9240;
+    --text: #f0f0f5;
+    --muted: #7a6e65;
+    --border: rgba(255,150,80,0.09);
+    --glow: rgba(255,107,26,0.18);
+    /* Safe area insets for iOS notch/home bar */
+    --sat: env(safe-area-inset-top, 0px);
+    --sab: env(safe-area-inset-bottom, 0px);
+    --sal: env(safe-area-inset-left, 0px);
+    --sar: env(safe-area-inset-right, 0px);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  html { height: 100%; height: -webkit-fill-available; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Outfit', sans-serif;
+    overflow-x: hidden;
+    min-height: 100vh;
+    min-height: -webkit-fill-available;
+    overscroll-behavior: none;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Hide cursor on touch, show on desktop */
+  @media (hover: hover) and (pointer: fine) {
+    body { cursor: none; }
+    .cursor, .cursor-ring { display: block; }
+  }
+  @media (hover: none) {
+    .cursor, .cursor-ring { display: none !important; }
+  }
+
+  /* ============== CUSTOM CURSOR (desktop only) ============== */
+  .cursor {
+    display: none;
+    position: fixed;
+    width: 12px; height: 12px;
+    background: var(--accent);
+    border-radius: 50%;
+    pointer-events: none;
+    z-index: 99999;
+    transform: translate(-50%, -50%);
+    transition: transform 0.1s, width 0.3s, height 0.3s;
+    mix-blend-mode: difference;
+  }
+  .cursor-ring {
+    display: none;
+    position: fixed;
+    width: 40px; height: 40px;
+    border: 1.5px solid rgba(255,107,26,0.5);
+    border-radius: 50%;
+    pointer-events: none;
+    z-index: 99998;
+    transform: translate(-50%, -50%);
+    transition: transform 0.15s ease-out, width 0.3s, height 0.3s;
+  }
+
+  /* ============== THREE.JS BG ============== */
+  #bg-canvas {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    z-index: 0;
+    pointer-events: none;
+  }
+
+
+  /* Lens flare accent */
+  .lens-flare {
+    position: fixed;
+    width: 4px; height: 4px;
+    background: radial-gradient(circle, rgba(255,107,26,0.8) 0%, rgba(255,107,26,0) 70%);
+    border-radius: 50%;
+    pointer-events: none;
+    z-index: 4;
+    filter: blur(0px);
+  }
+  .lens-flare::before {
+    content: '';
+    position: absolute;
+    width: 200px; height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(255,107,26,0.15), transparent);
+    top: 50%; left: 50%;
+    transform: translate(-50%,-50%);
+  }
+  .lens-flare::after {
+    content: '';
+    position: absolute;
+    width: 1px; height: 120px;
+    background: linear-gradient(180deg, transparent, rgba(0,200,255,0.12), transparent);
+    top: 50%; left: 50%;
+    transform: translate(-50%,-50%);
+  }
+  /* ============== OFFLINE BANNER ============== */
+  #offline-banner {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    background: #ff4444;
+    color: white;
+    text-align: center;
+    padding: 10px;
+    font-family: 'Space Mono', monospace;
+    font-size: 12px;
+    letter-spacing: 2px;
+    z-index: 99999;
+    transform: translateY(-100%);
+    transition: transform 0.3s;
+    padding-top: calc(10px + var(--sat));
+  }
+  #offline-banner.visible { transform: translateY(0); }
+
+  /* ============== PWA INSTALL BANNER ============== */
+  #install-banner {
+    position: fixed;
+    bottom: 0; left: 0; right: 0;
+    background: var(--card);
+    border-top: 1px solid var(--border);
+    padding: 16px 20px calc(16px + var(--sab));
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    z-index: 9999;
+    transform: translateY(100%);
+    transition: transform 0.4s cubic-bezier(0.4,0,0.2,1);
+    backdrop-filter: blur(20px);
+  }
+  #install-banner.visible { transform: translateY(0); }
+  .install-icon {
+    width: 48px; height: 48px;
+    background: var(--accent);
+    border-radius: 12px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 22px;
+    flex-shrink: 0;
+  }
+  .install-text { flex: 1; }
+  .install-text strong {
+    display: block;
+    font-size: 14px;
+    color: var(--text);
+    margin-bottom: 2px;
+  }
+  .install-text span {
+    font-size: 12px;
+    color: var(--muted);
+    font-family: 'Space Mono', monospace;
+  }
+  .install-btn {
+    background: var(--accent);
+    border: none;
+    border-radius: 8px;
+    padding: 10px 18px;
+    font-family: 'Oswald', sans-serif;
+    font-size: 16px;
+    letter-spacing: 2px;
+    color: var(--bg);
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: transform 0.2s;
+  }
+  .install-btn:active { transform: scale(0.96); }
+  .install-dismiss {
+    background: none;
+    border: none;
+    color: var(--muted);
+    font-size: 20px;
+    cursor: pointer;
+    padding: 4px;
+    flex-shrink: 0;
+  }
+
+  /* ============== PAGES ============== */
+  .page {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 10;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.5s ease;
+    /* Safe area padding */
+    padding-top: var(--sat);
+    padding-bottom: var(--sab);
+    padding-left: var(--sal);
+    padding-right: var(--sar);
+  }
+  .page.active {
+    opacity: 1;
+    pointer-events: all;
+  }
+
+  /* ============== LOGIN ============== */
+  #login-page {
+    flex-direction: column;
+    padding: 16px;
+    padding-top: calc(16px + var(--sat));
+    overflow-y: auto;
+    align-items: center;
+    justify-content: flex-start;
+  }
+
+  .brand-header {
+    text-align: center;
+    padding: 32px 0 24px;
+    width: 100%;
+    flex-shrink: 0;
+  }
+  .brand-logo {
+    font-family: 'Oswald', sans-serif;
+    font-size: clamp(52px, 14vw, 80px);
+    letter-spacing: 8px;
+    color: var(--text);
+    line-height: 1;
+    display: inline-block;
+  }
+  .brand-logo span { color: var(--accent); }
+  .brand-tagline {
+    font-family: 'Space Mono', monospace;
+    font-size: clamp(9px, 2.5vw, 11px);
+    color: var(--muted);
+    letter-spacing: 4px;
+    text-transform: uppercase;
+    margin-top: 6px;
+  }
+
+  .login-card {
+    background: rgba(13,13,20,0.9);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: clamp(24px, 5vw, 48px) clamp(20px, 5vw, 44px);
+    width: 100%;
+    max-width: 460px;
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    position: relative;
+    overflow: hidden;
+    margin-bottom: 32px;
+  }
+  .login-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+  }
+
+  .tab-row {
+    display: flex;
+    margin-bottom: 28px;
+    background: rgba(255,255,255,0.04);
+    border-radius: 10px;
+    padding: 4px;
+  }
+  .tab-btn {
+    flex: 1;
+    padding: 12px;
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font-family: 'Outfit', sans-serif;
+    font-size: 14px;
+    font-weight: 500;
+    border-radius: 7px;
+    cursor: pointer;
+    transition: all 0.3s;
+    letter-spacing: 0.5px;
+    -webkit-appearance: none;
+  }
+  .tab-btn.active {
+    background: var(--accent);
+    color: var(--bg);
+    font-weight: 700;
+  }
+
+  .form-group { margin-bottom: 16px; }
+  .form-label {
+    display: block;
+    font-size: 10px;
+    font-weight: 500;
+    color: var(--muted);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-bottom: 8px;
+    font-family: 'Space Mono', monospace;
+  }
+  .form-input {
+    width: 100%;
+    background: rgba(255,255,255,0.05);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 15px 16px;
+    color: var(--text);
+    font-family: 'Outfit', sans-serif;
+    font-size: 16px; /* 16px prevents iOS zoom */
+    outline: none;
+    transition: all 0.3s;
+    -webkit-appearance: none;
+    appearance: none;
+  }
+  .form-input:focus {
+    border-color: var(--accent);
+    background: rgba(255,107,26,0.04);
+    box-shadow: 0 0 0 3px rgba(255,107,26,0.08);
+  }
+  .form-input::placeholder { color: rgba(255,255,255,0.2); }
+
+  .submit-btn {
+    width: 100%;
+    padding: 18px;
+    background: var(--accent);
+    border: none;
+    border-radius: 12px;
+    color: var(--bg);
+    font-family: 'Oswald', sans-serif;
+    font-size: 20px;
+    letter-spacing: 3px;
+    cursor: pointer;
+    margin-top: 8px;
+    position: relative;
+    overflow: hidden;
+    transition: transform 0.15s, box-shadow 0.3s;
+    -webkit-appearance: none;
+    touch-action: manipulation;
+  }
+  .submit-btn:hover { transform: translateY(-2px); box-shadow: 0 12px 40px rgba(255,107,26,0.3); }
+  .submit-btn:active { transform: scale(0.98); }
+
+  .error-msg {
+    color: #ff6b6b;
+    font-size: 11px;
+    margin-top: 5px;
+    font-family: 'Space Mono', monospace;
+    display: none;
+    letter-spacing: 0.5px;
+  }
+
+  /* ============== QUIZ ============== */
+  #quiz-page {
+    padding: 0;
+    align-items: flex-start;
+    overflow: hidden;
+  }
+
+  .quiz-container {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    padding: calc(20px + var(--sat)) 20px calc(20px + var(--sab));
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+  }
+
+  .quiz-progress {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: clamp(28px, 6vw, 48px);
+    flex-shrink: 0;
+  }
+  .progress-track {
+    flex: 1;
+    height: 3px;
+    background: rgba(255,255,255,0.08);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), var(--accent3));
+    border-radius: 2px;
+    transition: width 0.6s cubic-bezier(0.4,0,0.2,1);
+    width: 0%;
+  }
+  .progress-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+
+  .quiz-step {
+    display: none;
+    animation: slideUp 0.45s cubic-bezier(0.4,0,0.2,1) forwards;
+    flex: 1;
+  }
+  .quiz-step.active { display: flex; flex-direction: column; }
+
+  @keyframes slideUp {
+    from { opacity: 0; transform: translateY(24px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes slideDown {
+    from { opacity: 0; transform: translateY(-24px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .q-number {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    color: var(--accent);
+    letter-spacing: 3px;
+    margin-bottom: 10px;
+    flex-shrink: 0;
+  }
+  .q-text {
+    font-family: 'Oswald', sans-serif;
+    font-size: clamp(26px, 7vw, 48px);
+    line-height: 1.1;
+    color: var(--text);
+    margin-bottom: clamp(20px, 5vw, 36px);
+    letter-spacing: 1px;
+    flex-shrink: 0;
+  }
+  .q-hint {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: -14px;
+    margin-bottom: 20px;
+    font-style: italic;
+    flex-shrink: 0;
+  }
+
+  .options-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(160px, 45%), 1fr));
+    gap: 10px;
+    margin-bottom: 24px;
+    flex: 1;
+  }
+
+  /* Specific grid overrides */
+  .grid-3 { grid-template-columns: repeat(3, 1fr); }
+  .grid-2 { grid-template-columns: repeat(2, 1fr); }
+
+  @media (max-width: 380px) {
+    .grid-3 { grid-template-columns: repeat(2, 1fr); }
+  }
+
+  .option-card {
+    background: rgba(255,255,255,0.03);
+    border: 1.5px solid var(--border);
+    border-radius: 14px;
+    padding: clamp(14px, 3vw, 20px) clamp(12px, 3vw, 18px);
+    cursor: pointer;
+    transition: all 0.25s;
+    position: relative;
+    overflow: hidden;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: manipulation;
+  }
+  .option-card:active { transform: scale(0.97); }
+  .option-card.selected {
+    border-color: var(--accent);
+    background: rgba(255,107,26,0.08);
+    box-shadow: 0 0 0 2px rgba(255,107,26,0.2), 0 6px 20px rgba(255,107,26,0.12);
+  }
+  @media (hover: hover) {
+    .option-card:hover {
+      border-color: rgba(255,107,26,0.4);
+      transform: translateY(-2px);
+    }
+  }
+
+  .option-icon {
+    font-size: clamp(20px, 5vw, 28px);
+    margin-bottom: 8px;
+    display: block;
+  }
+  .option-text {
+    font-size: clamp(12px, 3vw, 15px);
+    font-weight: 500;
+    color: var(--text);
+    line-height: 1.3;
+  }
+  .option-check {
+    position: absolute;
+    top: 10px; right: 10px;
+    width: 18px; height: 18px;
+    border: 1.5px solid var(--border);
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 9px;
+    transition: all 0.25s;
+  }
+  .option-card.selected .option-check {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--bg);
+  }
+
+  .quiz-nav {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    flex-shrink: 0;
+    padding-top: 8px;
+  }
+  .nav-btn {
+    padding: 14px clamp(20px, 5vw, 32px);
+    border: none;
+    border-radius: 12px;
+    font-family: 'Oswald', sans-serif;
+    font-size: 17px;
+    letter-spacing: 2px;
+    cursor: pointer;
+    transition: all 0.25s;
+    touch-action: manipulation;
+    -webkit-appearance: none;
+  }
+  .nav-btn.primary {
+    background: var(--accent);
+    color: var(--bg);
+    flex: 1;
+    max-width: 260px;
+  }
+  .nav-btn.primary:active { transform: scale(0.97); }
+  .nav-btn.secondary {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    flex-shrink: 0;
+  }
+  .nav-btn.secondary:active { background: rgba(255,255,255,0.05); }
+
+  /* ============== PROCESSING ============== */
+  #processing-page { flex-direction: column; gap: 24px; }
+  .processing-ring {
+    width: 70px; height: 70px;
+    border: 2px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.9s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .processing-text {
+    font-family: 'Space Mono', monospace;
+    font-size: 12px;
+    color: var(--muted);
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    text-align: center;
+    max-width: 220px;
+  }
+  .processing-dots::after {
+    content: '';
+    animation: dots 1.5s infinite;
+  }
+  @keyframes dots {
+    0% { content: ''; }
+    33% { content: '.'; }
+    66% { content: '..'; }
+    100% { content: '...'; }
+  }
+
+  /* ============== RESULT ============== */
+  #result-page {
+    overflow: hidden;
+    align-items: flex-start;
+  }
+
+  .result-container {
+    width: 100%;
+    height: 100%;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: calc(40px + var(--sat)) 20px calc(40px + var(--sab));
+    max-width: 800px;
+    margin: 0 auto;
+  }
+
+  .result-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(255,107,26,0.1);
+    border: 1px solid rgba(255,107,26,0.3);
+    border-radius: 100px;
+    padding: 8px 14px;
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    color: var(--accent);
+    letter-spacing: 2px;
+    margin-bottom: 20px;
+    animation: fadeInDown 0.6s ease forwards;
+  }
+  .badge-dot {
+    width: 6px; height: 6px;
+    background: var(--accent);
+    border-radius: 50%;
+    animation: pulse 1.5s infinite;
+  }
+  @keyframes pulse {
+    0%,100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.4; transform: scale(0.7); }
+  }
+
+  .result-headline {
+    font-family: 'Oswald', sans-serif;
+    font-size: clamp(13px, 3.5vw, 20px);
+    color: var(--muted);
+    letter-spacing: 4px;
+    margin-bottom: 6px;
+    animation: fadeInDown 0.6s 0.1s ease both;
+  }
+
+  .camera-name {
+    font-family: 'Oswald', sans-serif;
+    font-size: clamp(36px, 10vw, 72px);
+    line-height: 1;
+    color: var(--text);
+    margin-bottom: 6px;
+    animation: fadeInDown 0.6s 0.2s ease both;
+  }
+  .camera-name span { color: var(--accent); }
+
+  @keyframes fadeInDown {
+    from { opacity: 0; transform: translateY(-16px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes fadeInUp {
+    from { opacity: 0; transform: translateY(16px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .result-divider {
+    height: 1px;
+    background: linear-gradient(90deg, var(--accent), transparent);
+    margin: 24px 0;
+    animation: fadeInUp 0.6s 0.3s ease both;
+  }
+
+  .camera-card {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+    animation: fadeInUp 0.6s 0.4s ease both;
+  }
+  @media (max-width: 560px) {
+    .camera-card { grid-template-columns: 1fr; }
+  }
+
+  .camera-visual {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    display: flex; align-items: center; justify-content: center;
+    padding: 32px;
+    position: relative;
+    overflow: hidden;
+    min-height: 200px;
+  }
+  .camera-visual::before {
+    content: '';
+    position: absolute; inset: 0;
+    background: radial-gradient(circle at 50% 50%, rgba(255,107,26,0.06) 0%, transparent 70%);
+  }
+  .camera-emoji {
+    font-size: clamp(56px, 14vw, 80px);
+    filter: drop-shadow(0 0 24px rgba(255,107,26,0.3));
+    animation: float 3s ease-in-out infinite;
+    position: relative; z-index: 1;
+  }
+  @keyframes float {
+    0%,100% { transform: translateY(0) rotate(-3deg); }
+    50% { transform: translateY(-10px) rotate(3deg); }
+  }
+  .camera-glow-ring {
+    position: absolute;
+    width: 120px; height: 120px;
+    border: 1px solid rgba(255,107,26,0.12);
+    border-radius: 50%;
+    animation: expandRing 2.5s ease-in-out infinite;
+  }
+  .camera-glow-ring:nth-child(2) { animation-delay: 0.9s; }
+  @keyframes expandRing {
+    0% { transform: scale(0.8); opacity: 0.5; }
+    100% { transform: scale(1.8); opacity: 0; }
+  }
+
+  .camera-info { padding: 4px 0; }
+  .camera-price-tag {
+    display: inline-block;
+    background: linear-gradient(135deg, #ff4500, var(--accent3));
+    color: white;
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 6px 14px;
+    border-radius: 100px;
+    letter-spacing: 1px;
+    margin-bottom: 18px;
+  }
+
+  .reasons-title {
+    font-family: 'Space Mono', monospace;
+    font-size: 9px;
+    color: var(--muted);
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    margin-bottom: 14px;
+  }
+  .reason-item {
+    display: flex; align-items: flex-start; gap: 10px;
+    margin-bottom: 12px;
+  }
+  .reason-icon {
+    width: 26px; height: 26px;
+    background: rgba(255,107,26,0.1);
+    border: 1px solid rgba(255,107,26,0.2);
+    border-radius: 7px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 12px; flex-shrink: 0; margin-top: 1px;
+  }
+  .reason-text { font-size: clamp(13px, 3.5vw, 15px); color: var(--text); line-height: 1.5; }
+  .reason-text strong { color: var(--accent); font-weight: 600; }
+
+  .result-actions {
+    display: flex;
+    gap: 10px;
+    margin-top: 28px;
+    flex-wrap: wrap;
+    animation: fadeInUp 0.6s 0.6s ease both;
+  }
+  .book-btn {
+    flex: 1;
+    min-width: 160px;
+    padding: 18px 24px;
+    background: var(--accent);
+    border: none;
+    border-radius: 14px;
+    color: var(--bg);
+    font-family: 'Oswald', sans-serif;
+    font-size: 20px;
+    letter-spacing: 3px;
+    cursor: pointer;
+    transition: all 0.25s;
+    touch-action: manipulation;
+    -webkit-appearance: none;
+  }
+  .book-btn:active { transform: scale(0.97); }
+  .book-btn::after { content: ' →'; }
+  .retake-btn {
+    padding: 18px 22px;
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    color: var(--muted);
+    font-family: 'Outfit', sans-serif;
+    font-size: 15px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.25s;
+    touch-action: manipulation;
+    -webkit-appearance: none;
+  }
+  .retake-btn:active { background: rgba(255,255,255,0.05); }
+
+  /* ============== TOAST ============== */
+  .toast {
+    position: fixed;
+    bottom: calc(24px + var(--sab));
+    left: 50%;
+    transform: translateX(-50%) translateY(120px);
+    background: var(--card);
+    border: 1px solid var(--accent);
+    border-radius: 12px;
+    padding: 14px 24px;
+    font-family: 'Space Mono', monospace;
+    font-size: 12px;
+    color: var(--accent);
+    z-index: 99999;
+    transition: transform 0.35s cubic-bezier(0.4,0,0.2,1);
+    white-space: nowrap;
+    max-width: 90vw;
+    text-align: center;
+  }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+
+  /* ============== PARTICLES ============== */
+  .particles-overlay {
+    position: fixed; inset: 0;
+    z-index: 2; pointer-events: none; overflow: hidden;
+  }
+  .particle {
+    position: absolute;
+    width: 2px; height: 2px;
+    background: var(--accent);
+    border-radius: 50%;
+    animation: particleFloat linear infinite;
+    opacity: 0;
+  }
+  @keyframes particleFloat {
+    0% { transform: translateY(100vh) translateX(0); opacity: 0; }
+    10% { opacity: 0.5; }
+    90% { opacity: 0.2; }
+    100% { transform: translateY(-100px) translateX(40px); opacity: 0; }
+  }
+
+  /* ============== NOISE ============== */
+  .noise {
+    position: fixed; inset: 0; z-index: 1;
+    pointer-events: none; opacity: 0.025;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    background-size: 200px;
+  }
+
+  /* ============== SCROLLBAR ============== */
+  ::-webkit-scrollbar { width: 3px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+</style>
+</head>
+<body>
+
+<!-- Custom cursor (desktop only) -->
+<div class="cursor" id="cursor"></div>
+<div class="cursor-ring" id="cursorRing"></div>
+
+<!-- Noise overlay -->
+<div class="noise"></div>
+
+<!-- THREE.JS bg -->
+<canvas id="bg-canvas"></canvas>
+
+
+<!-- Aperture decoration -->
+<div id="aperture-deco" style="position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);width:min(90vw,500px);height:min(90vw,500px);pointer-events:none;z-index:3;opacity:0.04;">
+<svg viewBox="0 0 500 500" xmlns="http://www.w3.org/2000/svg">
+  <circle cx="250" cy="250" r="240" fill="none" stroke="#ff6b1a" stroke-width="1"/>
+  <circle cx="250" cy="250" r="180" fill="none" stroke="#ff6b1a" stroke-width="0.5"/>
+  <circle cx="250" cy="250" r="120" fill="none" stroke="#00c8ff" stroke-width="0.5"/>
+  <circle cx="250" cy="250" r="60" fill="none" stroke="#ff6b1a" stroke-width="1"/>
+  <!-- Aperture blades (8-blade) -->
+  <g stroke="#ff6b1a" stroke-width="0.7" fill="none" opacity="0.8">
+    <line x1="250" y1="10" x2="250" y2="490"/>
+    <line x1="10" y1="250" x2="490" y2="250"/>
+    <line x1="74" y1="74" x2="426" y2="426"/>
+    <line x1="426" y1="74" x2="74" y2="426"/>
+  </g>
+  <!-- Tick marks -->
+  <g stroke="#ff6b1a" stroke-width="0.5" opacity="0.5">
+    <circle cx="250" cy="250" r="220" fill="none" stroke-dasharray="2 18.26"/>
+    <circle cx="250" cy="250" r="200" fill="none" stroke-dasharray="1 12.56"/>
+  </g>
+</svg>
+</div>
+<!-- Particles -->
+<div class="particles-overlay" id="particles"></div>
+
+<!-- Offline banner -->
+<div id="offline-banner">⚡ YOU'RE OFFLINE — SHOWING CACHED VERSION</div>
+
+<!-- PWA Install banner -->
+<div id="install-banner">
+  <div class="install-icon">📷</div>
+  <div class="install-text">
+    <strong>Install LENSR App</strong>
+    <span>Add to home screen for quick access</span>
+  </div>
+  <button class="install-btn" id="install-btn">INSTALL</button>
+  <button class="install-dismiss" id="install-dismiss" aria-label="Dismiss">✕</button>
+</div>
+
+<!-- =================== LOGIN =================== -->
+<div class="page active" id="login-page">
+  <div style="width:100%;max-width:460px;display:flex;flex-direction:column;align-items:center;">
+    <div class="brand-header">
+      <div class="brand-logo">LEN<span>S</span>R</div>
+      <div class="brand-tagline">Smart Camera Rentals · India</div>
+    </div>
+
+    <div class="login-card" style="width:100%">
+      <div class="tab-row">
+        <button class="tab-btn active" id="tab-login" onclick="switchTab('login')">Sign In</button>
+        <button class="tab-btn" id="tab-signup" onclick="switchTab('signup')">Create Account</button>
+      </div>
+
+      <div id="form-login">
+        <div class="form-group">
+          <label class="form-label">Email Address</label>
+          <input class="form-input" type="email" id="login-email" placeholder="your@email.com" autocomplete="email" inputmode="email">
+          <div class="error-msg" id="err-login-email">Enter a valid email address</div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Phone Number</label>
+          <input class="form-input" type="tel" id="login-phone" placeholder="9XXXXXXXXX" autocomplete="tel" inputmode="tel">
+          <div class="error-msg" id="err-login-phone">Enter a valid 10-digit mobile number</div>
+        </div>
+        <button class="submit-btn" onclick="handleLogin()">ENTER LENSR</button>
+      </div>
+
+      <div id="form-signup" style="display:none">
+        <div class="form-group">
+          <label class="form-label">Full Name</label>
+          <input class="form-input" type="text" id="signup-name" placeholder="Your Full Name" autocomplete="name">
+          <div class="error-msg" id="err-signup-name">Name is required</div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Email Address</label>
+          <input class="form-input" type="email" id="signup-email" placeholder="your@email.com" autocomplete="email" inputmode="email">
+          <div class="error-msg" id="err-signup-email">Enter a valid email address</div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Phone Number</label>
+          <input class="form-input" type="tel" id="signup-phone" placeholder="9XXXXXXXXX" autocomplete="tel" inputmode="tel">
+          <div class="error-msg" id="err-signup-phone">Enter a valid 10-digit mobile number</div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Aadhaar Number</label>
+          <input class="form-input" type="text" id="signup-aadhaar" placeholder="XXXX XXXX XXXX" maxlength="14" inputmode="numeric" pattern="\d{4} \d{4} \d{4}">
+          <div class="error-msg" id="err-signup-aadhaar">Enter valid 12-digit Aadhaar number</div>
+        </div>
+        <button class="submit-btn" onclick="handleSignup()">CREATE ACCOUNT</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- =================== QUIZ =================== -->
+<div class="page" id="quiz-page">
+  <div class="quiz-container">
+    <div class="quiz-progress">
+      <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
+      <div class="progress-label" id="progress-label">1 / 5</div>
+    </div>
+
+    <!-- Q1 -->
+    <div class="quiz-step active" id="step-1">
+      <div class="q-number">QUESTION 01</div>
+      <div class="q-text">What will you mainly<br>use the camera for?</div>
+      <div class="options-grid">
+        <div class="option-card" onclick="selectOption(1,'travel',this)">
+          <span class="option-icon">🏔️</span>
+          <div class="option-text">Travel Photography</div>
+          <div class="option-check">✓</div>
+        </div>
+        <div class="option-card" onclick="selectOption(1,'vlog',this)">
+          <span class="option-icon">📱</span>
+          <div class="option-text">YouTube / Vlogging</div>
+          <div class="option-check">✓</div>
+        </div>
+        <div class="option-card" onclick="selectOption(1,'events',this)">
+          <span class="option-icon">🎊</span>
+          <div class="option-text">Events & Weddings</div>
+          <div class="option-check">✓</div>
+        </div>
+        <div class="option-card" onclick="selectOption(1,'film',this)">
+          <span class="option-icon">🎬</span>
+          <div class="option-text">Short Films</div>
+          <div class="option-check">✓</div>
+        </div>
+        <div class="option-card" onclick="selectOption(1,'college',this)">
+          <span class="option-icon">🎓</span>
+          <div class="option-text">College / Personal</div>
+          <div class="option-check">✓</div>
+        </div>
+      </div>
+      <div class="quiz-nav">
+        <button class="nav-btn primary" onclick="nextStep(1)">NEXT →</button>
+      </div>
+    </div>
+
+    <!-- Q2 -->
+    <div class="quiz-step" id="step-2">
+      <div class="q-number">QUESTION 02</div>
+      <div class="q-text">What's your experience<br>level with cameras?</div>
+      <div class="options-grid grid-3">
+        <div class="option-card" onclick="selectOption(2,'beginner',this)">
+          <span class="option-icon">🌱</span>
+          <div class="option-text">Beginner</div>
+          <div class="option-check">✓</div>
+        </div>
+        <div class="option-card" onclick="selectOption(2,'intermediate',this)">
+          <span class="option-icon">📸</span>
+          <div class="option-text">Intermediate</div>
+          <div class="option-check">✓</div>
+        </div>
+        <div class="option-card" onclick="selectOption(2,'advanced',this)">
+          <span class="option-icon">🏆</span>
+          <div class="option-text">Advanced</div>
+          <div class="option-check">✓</div>
+        </div>
+      </div>
+      <div class="quiz-nav">
+        <button class="nav-btn secondary" onclick="prevStep(2)">← BACK</button>
+        <button class="nav-btn primary" onclick="nextStep(2)">NEXT →</button>
+      </div>
+    </div>
+
+    <!-- Q3 -->
+    <div class="quiz-step" id="step-3">
+      <div class="q-number">QUESTION 03</div>
+      <div class="q-text">What do you want<br>to capture more?</div>
+      <div class="options-grid grid-3">
+        <div class="option-card" onclick="selectOption(3,'photos',this)">
+          <span class="option-icon">🖼️</span>
+          <div class="option-text">Photos</div>
+          <div class="option-check">✓</div>
+        </div>
+        <div class="option-card" onclick="selectOption(3,'videos',this)">
+          <span class="option-icon">🎥</span>
+          <div class="option-text">Videos</div>
+          <div class="option-check">✓</div>
+        </div>
+        <div class="option-card" onclick="selectOption(3,'both',this)">
+          <span class="option-icon">✨</span>
+          <div class="option-text">Both</div>
+          <div class="option-check">✓</div>
+        </div>
+      </div>
+      <div class="quiz-nav">
+        <button class="nav-btn secondary" onclick="prevStep(3)">← BACK</button>
+        <button class="nav-btn primary" onclick="nextStep(3)">NEXT →</button>
+      </div>
+    </div>
+
+    <!-- Q4 MULTI -->
+    <div class="quiz-step" id="step-4">
+      <div class="q-number">QUESTION 04</div>
+      <div class="q-text">What features matter<br>most to you?</div>
+      <div class="q-hint">Select all that apply</div>
+      <div class="options-grid">
+        <div class="option-card multi" onclick="toggleMulti(4,'quality',this)">
+          <span class="option-icon">💎</span>
+          <div class="option-text">High Photo Quality</div>
+          <div class="option-check">✓</div>
+        </div>
+        <div class="option-card multi" onclick="toggleMulti(4,'4k',this)">
+          <span class="option-icon">🎞️</span>
+          <div class="option-text">4K Video</div>
+          <div class="option-check">✓</div>
+        </div>
+        <div class="option-card multi" onclick="toggleMulti(4,'light',this)">
+          <span class="option-icon">🪶</span>
+          <div class="option-text">Lightweight</div>
+          <div class="option-check">✓</div>
+        </div>
+        <div class="option-card multi" onclick="toggleMulti(4,'battery',this)">
+          <span class="option-icon">🔋</span>
+          <div class="option-text">Long Battery</div>
+          <div class="option-check">✓</div>
+        </div>
+        <div class="option-card multi" onclick="toggleMulti(4,'autofocus',this)">
+          <span class="option-icon">🎯</span>
+          <div class="option-text">Good Autofocus</div>
+          <div class="option-check">✓</div>
+        </div>
+      </div>
+      <div class="quiz-nav">
+        <button class="nav-btn secondary" onclick="prevStep(4)">← BACK</button>
+        <button class="nav-btn primary" onclick="nextStep(4)">NEXT →</button>
+      </div>
+    </div>
+
+    <!-- Q5 -->
+    <div class="quiz-step" id="step-5">
+      <div class="q-number">QUESTION 05</div>
+      <div class="q-text">What's your rental<br>budget per day?</div>
+      <div class="options-grid grid-2">
+        <div class="option-card" onclick="selectOption(5,'low',this)">
+          <span class="option-icon">💰</span>
+          <div class="option-text">₹200 – ₹500</div>
+          <div class="option-check">✓</div>
+        </div>
+        <div class="option-card" onclick="selectOption(5,'mid',this)">
+          <span class="option-icon">💳</span>
+          <div class="option-text">₹500 – ₹1,000</div>
+          <div class="option-check">✓</div>
+        </div>
+        <div class="option-card" onclick="selectOption(5,'high',this)">
+          <span class="option-icon">💎</span>
+          <div class="option-text">₹1,000 – ₹2,000</div>
+          <div class="option-check">✓</div>
+        </div>
+        <div class="option-card" onclick="selectOption(5,'premium',this)">
+          <span class="option-icon">🏆</span>
+          <div class="option-text">Above ₹2,000</div>
+          <div class="option-check">✓</div>
+        </div>
+      </div>
+      <div class="quiz-nav">
+        <button class="nav-btn secondary" onclick="prevStep(5)">← BACK</button>
+        <button class="nav-btn primary" onclick="submitQuiz()">GET RESULT →</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- =================== PROCESSING =================== -->
+<div class="page" id="processing-page">
+  <div class="processing-ring"></div>
+  <div class="processing-text processing-dots">Analysing your preferences</div>
+</div>
+
+<!-- =================== RESULT =================== -->
+<div class="page" id="result-page">
+  <div class="result-container">
+    <div class="result-badge"><div class="badge-dot"></div>AI RECOMMENDATION READY</div>
+    <div class="result-headline">RECOMMENDED CAMERA FOR YOU</div>
+    <div class="camera-name" id="res-name">Sony<span> ZV-E10</span></div>
+    <div class="result-divider"></div>
+    <div class="camera-card">
+      <div class="camera-visual">
+        <div class="camera-glow-ring"></div>
+        <div class="camera-glow-ring"></div>
+        <div class="camera-emoji" id="res-emoji">📷</div>
+      </div>
+      <div class="camera-info">
+        <div class="camera-price-tag" id="res-price">From ₹500/day</div>
+        <div class="reasons-title">WHY IT SUITS YOU</div>
+        <div id="res-reasons"></div>
+      </div>
+    </div>
+    <div class="result-actions">
+      <button class="book-btn" onclick="handleBook()">BOOK NOW</button>
+      <button class="retake-btn" onclick="restartQuiz()">← Retake Quiz</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ==================== SERVICE WORKER ====================
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js')
+      .then(reg => console.log('[LENSR] SW registered:', reg.scope))
+      .catch(err => console.warn('[LENSR] SW failed:', err));
+  });
+}
+
+// ==================== ONLINE/OFFLINE ====================
+const offlineBanner = document.getElementById('offline-banner');
+function updateOnlineStatus() {
+  if (!navigator.onLine) {
+    offlineBanner.classList.add('visible');
+  } else {
+    offlineBanner.classList.remove('visible');
+  }
+}
+window.addEventListener('online', updateOnlineStatus);
+window.addEventListener('offline', updateOnlineStatus);
+updateOnlineStatus();
+
+// ==================== PWA INSTALL ====================
+let deferredPrompt = null;
+const installBanner = document.getElementById('install-banner');
+const installBtn = document.getElementById('install-btn');
+const dismissBtn = document.getElementById('install-dismiss');
+
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  deferredPrompt = e;
+  // Show after 3 seconds on first visit
+  if (!localStorage.getItem('lensr-install-dismissed')) {
+    setTimeout(() => installBanner.classList.add('visible'), 3000);
+  }
+});
+
+installBtn.addEventListener('click', async () => {
+  if (!deferredPrompt) return;
+  installBanner.classList.remove('visible');
+  deferredPrompt.prompt();
+  const { outcome } = await deferredPrompt.userChoice;
+  if (outcome === 'accepted') showToast('🎉 LENSR installed successfully!');
+  deferredPrompt = null;
+});
+
+dismissBtn.addEventListener('click', () => {
+  installBanner.classList.remove('visible');
+  localStorage.setItem('lensr-install-dismissed', '1');
+});
+
+window.addEventListener('appinstalled', () => {
+  installBanner.classList.remove('visible');
+  showToast('✅ App installed! Check your home screen.');
+  deferredPrompt = null;
+});
+
+// ==================== THREE.JS ====================
+const canvas = document.getElementById('bg-canvas');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'low-power' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+renderer.setSize(window.innerWidth, window.innerHeight);
+
+const scene = new THREE.Scene();
+const cam3d = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+cam3d.position.z = 50;
+
+// Stars
+const starGeo = new THREE.BufferGeometry();
+const N = window.innerWidth < 600 ? 1000 : 2000;
+const pos = new Float32Array(N * 3);
+for (let i = 0; i < N; i++) {
+  pos[i*3] = (Math.random()-.5)*200;
+  pos[i*3+1] = (Math.random()-.5)*200;
+  pos[i*3+2] = (Math.random()-.5)*100;
+}
+starGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xffd4a8, size: 0.3, transparent: true, opacity: 0.5 }));
+scene.add(stars);
+
+// Grid
+const grid = new THREE.GridHelper(200, 36, 0x1a1a2e, 0x0d0d1e);
+grid.position.y = -32; grid.rotation.x = Math.PI / 9;
+scene.add(grid);
+
+// Toruses
+const mkTorus = (r, t, color, op, x, y, z) => {
+  const m = new THREE.Mesh(new THREE.TorusGeometry(r, t, 14, 70), new THREE.MeshBasicMaterial({ color, wireframe: true, transparent: true, opacity: op }));
+  m.position.set(x, y, z); scene.add(m); return m;
+};
+const t1 = mkTorus(12, 0.5, 0xff6b1a, 0.07, 25, 10, -20);
+const t2 = mkTorus(8, 0.3, 0x00c8ff, 0.05, -30, -5, -30);
+
+let mx = 0, my = 0;
+// Mouse (desktop)
+document.addEventListener('mousemove', e => {
+  mx = (e.clientX / window.innerWidth - .5) * .4;
+  my = (e.clientY / window.innerHeight - .5) * .4;
+});
+// Gyroscope (mobile)
+if (window.DeviceOrientationEvent) {
+  window.addEventListener('deviceorientation', e => {
+    if (e.gamma != null) mx = e.gamma / 90 * 0.4;
+    if (e.beta != null) my = (e.beta - 45) / 90 * 0.4;
+  });
+}
+
+let rafId;
+function animate() {
+  rafId = requestAnimationFrame(animate);
+  const t = Date.now() * .001;
+  stars.rotation.y = t * .02;
+  stars.rotation.x = t * .01;
+  t1.rotation.x += .003; t1.rotation.y += .004;
+  t2.rotation.x -= .003; t2.rotation.z += .003;
+  cam3d.position.x += (mx * 5 - cam3d.position.x) * .03;
+  cam3d.position.y += (-my * 5 - cam3d.position.y) * .03;
+  cam3d.lookAt(scene.position);
+  renderer.render(scene, cam3d);
+}
+animate();
+
+// Pause when hidden (battery saving)
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) cancelAnimationFrame(rafId);
+  else animate();
+});
+
+window.addEventListener('resize', () => {
+  cam3d.aspect = window.innerWidth / window.innerHeight;
+  cam3d.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+// ==================== CURSOR (desktop) ====================
+const cur = document.getElementById('cursor');
+const curR = document.getElementById('cursorRing');
+let cx = 0, cy = 0, rx = 0, ry = 0;
+document.addEventListener('mousemove', e => { cx = e.clientX; cy = e.clientY; });
+function animCursor() {
+  rx += (cx-rx)*.12; ry += (cy-ry)*.12;
+  cur.style.left = cx+'px'; cur.style.top = cy+'px';
+  curR.style.left = rx+'px'; curR.style.top = ry+'px';
+  requestAnimationFrame(animCursor);
+}
+animCursor();
+document.querySelectorAll('button,.option-card,.tab-btn').forEach(el => {
+  el.addEventListener('mouseenter', () => { cur.style.transform='translate(-50%,-50%) scale(2)'; curR.style.transform='translate(-50%,-50%) scale(1.5)'; });
+  el.addEventListener('mouseleave', () => { cur.style.transform='translate(-50%,-50%) scale(1)'; curR.style.transform='translate(-50%,-50%) scale(1)'; });
+});
+
+// ==================== PARTICLES ====================
+const pCont = document.getElementById('particles');
+for (let i = 0; i < 16; i++) {
+  const p = document.createElement('div');
+  p.className = 'particle';
+  p.style.cssText = `left:${Math.random()*100}vw;animation-duration:${8+Math.random()*14}s;animation-delay:${Math.random()*12}s;width:${1+Math.random()*2.5}px;height:${1+Math.random()*2.5}px`;
+  pCont.appendChild(p);
+}
+
+// ==================== AADHAAR ====================
+document.getElementById('signup-aadhaar').addEventListener('input', function() {
+  let v = this.value.replace(/\D/g,'').slice(0,12);
+  this.value = v.replace(/(\d{4})(\d{0,4})(\d{0,4})/,(_,a,b,c)=>[a,b,c].filter(Boolean).join(' '));
+});
+
+// ==================== TABS ====================
+function switchTab(t) {
+  document.getElementById('form-login').style.display = t==='login'?'block':'none';
+  document.getElementById('form-signup').style.display = t==='signup'?'block':'none';
+  document.getElementById('tab-login').classList.toggle('active',t==='login');
+  document.getElementById('tab-signup').classList.toggle('active',t==='signup');
+}
+
+// ==================== VALIDATION ====================
+function showErr(id,show) { document.getElementById(id).style.display=show?'block':'none'; }
+function vEmail(e) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e); }
+function vPhone(p) { return /^[6-9]\d{9}$/.test(p.replace(/\D/g,'')); }
+function vAadhaar(a) { return a.replace(/\D/g,'').length===12; }
+
+function handleLogin() {
+  const email = document.getElementById('login-email').value;
+  const phone = document.getElementById('login-phone').value;
+  let ok = true;
+  if (!vEmail(email)) { showErr('err-login-email',true); ok=false; } else showErr('err-login-email',false);
+  if (!vPhone(phone)) { showErr('err-login-phone',true); ok=false; } else showErr('err-login-phone',false);
+  if (ok) { saveUser({email,phone}); goToQuiz(); }
+}
+
+function handleSignup() {
+  const name = document.getElementById('signup-name').value.trim();
+  const email = document.getElementById('signup-email').value;
+  const phone = document.getElementById('signup-phone').value;
+  const aadhaar = document.getElementById('signup-aadhaar').value;
+  let ok = true;
+  if (!name) { showErr('err-signup-name',true); ok=false; } else showErr('err-signup-name',false);
+  if (!vEmail(email)) { showErr('err-signup-email',true); ok=false; } else showErr('err-signup-email',false);
+  if (!vPhone(phone)) { showErr('err-signup-phone',true); ok=false; } else showErr('err-signup-phone',false);
+  if (!vAadhaar(aadhaar)) { showErr('err-signup-aadhaar',true); ok=false; } else showErr('err-signup-aadhaar',false);
+  if (ok) { saveUser({name,email,phone,aadhaar}); goToQuiz(); }
+}
+
+// Persist user in sessionStorage
+function saveUser(data) {
+  try { sessionStorage.setItem('lensr-user', JSON.stringify(data)); } catch(e){}
+}
+
+// ==================== PAGE NAV ====================
+function showPage(id) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  // Scroll to top
+  const container = document.querySelector('#'+id+' .quiz-container, #'+id+' .result-container');
+  if (container) container.scrollTop = 0;
+}
+function goToQuiz() { showPage('quiz-page'); }
+
+// ==================== QUIZ STATE ====================
+const answers = {};
+const multiAnswers = {4: new Set()};
+
+function selectOption(q, val, el) {
+  el.closest('.options-grid').querySelectorAll('.option-card').forEach(c => c.classList.remove('selected'));
+  el.classList.add('selected');
+  answers[q] = val;
+  // Haptic feedback on mobile
+  if (navigator.vibrate) navigator.vibrate(8);
+}
+
+function toggleMulti(q, val, el) {
+  if (el.classList.contains('selected')) {
+    el.classList.remove('selected');
+    multiAnswers[q].delete(val);
+  } else {
+    el.classList.add('selected');
+    multiAnswers[q].add(val);
+    if (navigator.vibrate) navigator.vibrate(8);
+  }
+  answers[q] = [...multiAnswers[q]];
+}
+
+function updateProgress(step) {
+  document.getElementById('progress-fill').style.width = (step/5*100)+'%';
+  document.getElementById('progress-label').textContent = step+' / 5';
+}
+
+function nextStep(current) {
+  if (current!==4 && !answers[current]) { showToast('⚠️ Pick an option to continue'); return; }
+  if (current===4 && (!answers[4]||answers[4].length===0)) { showToast('⚠️ Select at least one feature'); return; }
+  document.getElementById('step-'+current).classList.remove('active');
+  document.getElementById('step-'+(current+1)).classList.add('active');
+  updateProgress(current+1);
+  // Scroll quiz container to top
+  document.querySelector('.quiz-container').scrollTop = 0;
+}
+
+function prevStep(current) {
+  document.getElementById('step-'+current).classList.remove('active');
+  document.getElementById('step-'+(current-1)).classList.add('active');
+  updateProgress(current-1);
+  document.querySelector('.quiz-container').scrollTop = 0;
+}
+
+function submitQuiz() {
+  if (!answers[5]) { showToast('⚠️ Please select your budget'); return; }
+  showPage('processing-page');
+  setTimeout(() => { buildResult(); showPage('result-page'); }, 2200);
+}
+
+// ==================== RECOMMENDATION ====================
+function buildResult() {
+  const use=answers[1], exp=answers[2], cap=answers[3], budget=answers[5];
+  const features=answers[4]||[];
+  let cam, emoji, price, reasons;
+
+  if (use==='vlog'||(cap==='videos'&&features.includes('4k'))) {
+    cam='Sony ZV-E10'; emoji='🎥'; price='From ₹700/day';
+    reasons=[
+      {icon:'🎯',t:'<strong>Built for vloggers</strong> — front-tilt screen and eye-tracking AF keep you sharp in motion.'},
+      {icon:'🔊',t:'<strong>Superior audio</strong> — directional 3-capsule mic captures crisp sound while solo vlogging.'},
+      {icon:'🪶',t:'<strong>Ultra portable</strong> — at 343g, you\'ll carry it all day without fatigue.'}
+    ];
+  } else if (exp==='beginner'&&(cap==='photos'||cap==='both')&&(budget==='low'||budget==='mid')) {
+    cam='Canon EOS 1500D'; emoji='📸'; price='From ₹400/day';
+    reasons=[
+      {icon:'🌱',t:'<strong>Perfect for beginners</strong> — guided menus teach photography basics as you shoot.'},
+      {icon:'💎',t:'<strong>24.1 MP sensor</strong> — delivers sharp, vibrant photos in most lighting conditions.'},
+      {icon:'🔋',t:'<strong>Long battery life</strong> — ~500 shots per charge, ideal for full-day shoots.'}
+    ];
+  } else if (use==='film'&&(exp==='advanced'||budget==='premium')) {
+    cam='Sony FX3 Cinema Line'; emoji='🎬'; price='From ₹1,800/day';
+    reasons=[
+      {icon:'🎞️',t:'<strong>Cinema-grade video</strong> — full-frame 4K at 120fps with S-Cinetone colour science.'},
+      {icon:'🏆',t:'<strong>Pro features</strong> — XLR audio, built-in fan cooling, 12-stop dynamic range.'},
+      {icon:'🎯',t:'<strong>759 AF points</strong> — tack-sharp focus in the most demanding shooting conditions.'}
+    ];
+  } else if (cap==='both'&&(budget==='high'||budget==='premium')) {
+    cam='Sony Alpha A7 III'; emoji='✨'; price='From ₹1,200/day';
+    reasons=[
+      {icon:'🖼️',t:'<strong>Full-frame versatility</strong> — 24 MP excels in both stunning stills and 4K video.'},
+      {icon:'🌙',t:'<strong>Exceptional low light</strong> — native ISO 51200 keeps shots clean after dark.'},
+      {icon:'🔋',t:'<strong>~710 shots per charge</strong> — one of the best battery ratings in its class.'}
+    ];
+  } else if (use==='events'&&exp!=='beginner') {
+    cam='Canon EOS R6 Mark II'; emoji='🎊'; price='From ₹1,500/day';
+    reasons=[
+      {icon:'🎯',t:'<strong>Blazing fast AF</strong> — Dual Pixel CMOS AF II tracks subjects across 100% frame.'},
+      {icon:'📷',t:'<strong>12 fps burst mode</strong> — never miss the decisive moment at any event.'},
+      {icon:'🌧️',t:'<strong>Weather-sealed body</strong> — shoot confidently outdoors, rain or shine.'}
+    ];
+  } else {
+    cam='Nikon D3500'; emoji='📷'; price='From ₹350/day';
+    reasons=[
+      {icon:'💰',t:'<strong>Best value</strong> — impressive 24 MP results without breaking your budget.'},
+      {icon:'🌱',t:'<strong>Guide Mode</strong> — explains every setting in plain language as you shoot.'},
+      {icon:'🔋',t:'<strong>1500 shots per charge</strong> — best battery life of any entry-level DSLR.'}
+    ];
+  }
+
+  const parts = cam.split(' ');
+  document.getElementById('res-name').innerHTML = parts[0]+'<span> '+parts.slice(1).join(' ')+'</span>';
+  document.getElementById('res-emoji').textContent = emoji;
+  document.getElementById('res-price').textContent = price;
+  document.getElementById('res-reasons').innerHTML = reasons.map(r=>`
+    <div class="reason-item">
+      <div class="reason-icon">${r.icon}</div>
+      <div class="reason-text">${r.t}</div>
+    </div>`).join('');
+
+  // Save recommendation
+  try { sessionStorage.setItem('lensr-rec',JSON.stringify({cam,emoji,price})); } catch(e) {}
+}
+
+function handleBook() {
+  const rec = JSON.parse(sessionStorage.getItem('lensr-rec')||'{}');
+  showToast(`🎉 Booking ${rec.cam||'camera'}! We'll call you within 2 hours.`);
+  if (navigator.vibrate) navigator.vibrate([50,30,50]);
+}
+
+function restartQuiz() {
+  Object.keys(answers).forEach(k=>delete answers[k]);
+  multiAnswers[4] = new Set();
+  document.querySelectorAll('.option-card').forEach(c=>c.classList.remove('selected'));
+  document.querySelectorAll('.quiz-step').forEach(s=>s.classList.remove('active'));
+  document.getElementById('step-1').classList.add('active');
+  updateProgress(1);
+  showPage('quiz-page');
+}
+
+// ==================== TOAST ====================
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'), 3200);
+}
+
+// ==================== SHORTCUT ====================
+// Handle ?shortcut=quiz from PWA shortcut
+if (new URLSearchParams(location.search).get('shortcut') === 'quiz') {
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.getElementById('login-page').classList.add('active');
+}
+</script>
+</body>
+</html>
